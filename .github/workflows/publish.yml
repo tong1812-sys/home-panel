@@ -1,0 +1,54 @@
+name: 更新並發布面板
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:            # UTC。GitHub 的排程可能延後幾分鐘到幾十分鐘
+    - cron: '7,27,47 * * * 1-5'
+    - cron: '7 */3 * * 0,6'
+    - cron: '37 3 1 * *'   # 每月留一次紀錄，避免 60 天沒有更動時排程被 GitHub 停用
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: 取回上次的投資資料（這次抓不到時沿用並標示）
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          mkdir -p site/data
+          curl -sf --proto-default https -m 20 "$BASE/data/finance.json" -o /tmp/last.json \
+            && python3 -m json.tool /tmp/last.json > /dev/null && cp /tmp/last.json site/data/finance.json || true
+      - name: 抓投資資料
+        continue-on-error: true
+        run: python3 tools/fetch_finance.py
+      - name: 每月留一次紀錄
+        if: github.event.schedule == '37 3 1 * *'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f site/data/finance.json
+          git commit -m '每月資料紀錄' && git push || true
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

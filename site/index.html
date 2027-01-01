@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://www.gstatic.com; base-uri 'none'; form-action 'none'">
+<title>家用資訊面板</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div id="clock" role="img"></div>
+    <div class="dates"><div id="date"></div><div id="lunar"></div></div>
+    <div class="net">
+      <div id="netState" class="net-state">檢查網路中</div>
+      <div id="netDetail" class="note"></div>
+    </div>
+    <button id="openSettings" type="button">設定</button>
+  </header>
+  <section class="band sky" aria-label="天氣"><h2 class="tab">天氣</h2><div id="weather"></div></section>
+  <section class="band money" aria-label="投資"><h2 class="tab">投資</h2><div id="finance"></div></section>
+  <footer id="foot"></footer>
+</main>
+<dialog id="settings">
+  <div class="dlg-head"><h2>設定</h2><button id="closeSettings" type="button">完成</button></div>
+  <h3>天氣地區（最多 4 個）</h3>
+  <ul id="cityList"></ul>
+  <div class="row"><input id="cityQuery" type="search" aria-label="搜尋地名" placeholder="搜尋地名，例如 高雄 或 Kobe" autocomplete="off"><button id="citySearch" type="button">搜尋</button></div>
+  <ul id="cityResults"></ul>
+  <h3>時間樣式</h3>
+  <div class="row" id="clockRow">
+    <button type="button" data-clock-pick="words">6 點 47 分</button>
+    <button type="button" data-clock-pick="dial">指針時鐘</button>
+    <button type="button" data-clock-pick="badge">6:47 色塊</button>
+  </div>
+  <h3>畫面亮暗</h3>
+  <div class="row" id="themeRow">
+    <button type="button" data-theme-pick="day">白底</button>
+    <button type="button" data-theme-pick="auto">晚上自動變暗</button>
+    <button type="button" data-theme-pick="night">黑底</button>
+  </div>
+  <p id="netMore" class="note"></p>
+  <p class="note">設定只存在這台裝置。天氣資料：Open-Meteo.com（CC BY 4.0）。財經資料：Yahoo Finance，可能延遲。黃金是國際金價換算成台幣，不是銀樓牌價；匯率是市場價，和銀行牌告會有差。</p>
+  <div class="row"><button id="full" type="button">全螢幕</button><button id="reset" type="button">還原預設地區</button></div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

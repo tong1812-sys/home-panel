@@ -91,6 +91,21 @@ function applyTheme() {
   document.querySelectorAll('[data-clock-pick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.clockPick === store.get('clock', 'words')));
 }
 
+/* ---------- 依實際可用高度縮放（網址列出現或全螢幕都要放得下） ---------- */
+function fit() {
+  const root = document.documentElement, m = document.querySelector('main'), w = m.clientWidth, h = m.clientHeight;
+  if (!w || !h) return;
+  if (h > w) { root.classList.remove('wide'); root.style.fontSize = ''; return; }
+  const wide = w / h > 2;
+  root.classList.toggle('wide', wide);
+  let rem = Math.min(w / 64, h / (wide ? 30.3 : 38.4));
+  const fin = $('finance');
+  const over = () => [...fin.children].some(e => e.getBoundingClientRect().bottom > fin.getBoundingClientRect().bottom + 1) ||
+    [...document.querySelectorAll('.quote,.item h2,.city-head,.now')].some(e => e.scrollWidth > e.clientWidth + 1);
+  root.style.fontSize = rem + 'px';
+  for (let i = 0; i < 12 && over(); i++) root.style.fontSize = (rem *= .97) + 'px';
+}
+
 /* ---------- 天氣 ---------- */
 const CODES = [[0, '晴', 'sun'], [1, '大致晴朗', 'sun'], [2, '局部多雲', 'part'], [3, '陰', 'cloud'], [48, '有霧', 'fog'], [55, '毛毛雨', 'rain'], [57, '凍毛雨', 'rain'],
   [61, '小雨', 'rain'], [63, '中雨', 'rain'], [65, '大雨', 'rain'], [67, '凍雨', 'rain'], [71, '小雪', 'snow'], [73, '中雪', 'snow'], [75, '大雪', 'snow'], [77, '雪粒', 'snow'],
@@ -165,13 +180,13 @@ function drawWeather() {
       const i = from + n, e = el('div', 'day');
       if (i >= d.daily.time.length) return;
       const rain = n ? d.daily.precipitation_probability_max[i] : (left.length ? Math.max(...left) : null);
-      e.append(el('h3', '', name), el('div', 'range', `${deg(d.daily.temperature_2m_min[i])} 到 ${deg(d.daily.temperature_2m_max[i])}`),
-        el('div', 'rain' + (rain >= 60 ? ' wetday' : ''), typeof rain !== 'number' ? '–' : rain >= 60 ? '會下雨 帶傘' : rain >= 20 ? '可能下雨' : '不太會下雨'));
+      e.append(el('h3', '', name), el('div', 'range', `${deg(d.daily.temperature_2m_min[i])}~${deg(d.daily.temperature_2m_max[i])}`),
+        el('div', 'rain' + (rain >= 60 ? ' wetday' : ''), typeof rain === 'number' ? `下雨 ${rain}%` : '下雨 –'));
       days.append(e);
     });
     nowRow.append(days);
     const old = now - w.at > WEATHER_STALE || wxFail[k];
-    if (old) box.append(el('div', 'note warn', `更新失敗，這是${stamp(w.at)} 的天氣`));
+    if (old) { head.querySelectorAll('span').forEach(e => e.remove()); head.append(el('span', 'warn', '更新失敗，舊資料')); }
     return box;
   }));
   drawFoot();
@@ -207,11 +222,13 @@ function drawFoot() {
   const f = $('foot'), at = cities.map(c => wx[key(c)]).filter(Boolean).map(w => w.at);
   const old = finance ? financeFail || Date.now() - finance.updated > 14 * 60 * MIN : financeFail;
   const s = [];
-  if (at.length) s.push(el('span', '', `天氣：${stamp(Math.min(...at))} 更新`));
+  const wxOld = at.length && (Date.now() - Math.min(...at) > WEATHER_STALE || cities.some(c => wxFail[key(c)]));
+  if (at.length) s.push(el('span', wxOld ? 'warn' : '', wxOld ? `天氣更新失敗，這是${stamp(Math.min(...at))} 的資料` : `天氣：${stamp(Math.min(...at))} 更新`));
   if (finance) s.push(el('span', old ? 'warn' : '', old ? `投資更新失敗，這是${stamp(finance.updated)} 的資料` : `投資：${stamp(finance.updated)} 更新`));
   else if (old) s.push(el('span', 'warn', '抓不到投資資料，會自動重試'));
-  s.push(el('span', '', '黃金不是銀樓價，匯率和銀行略有不同'));
+  if (!wxOld && !old) s.push(el('span', '', '黃金不是銀樓價，匯率和銀行略有不同'));
   f.replaceChildren(...s);
+  fit();
 }
 
 /* ---------- 網路：量測這台平板到網際網路的連線 ---------- */
@@ -232,15 +249,27 @@ async function checkNet() {
   store.set('net', net);
   drawNet();
 }
+// 瀏覽器讀不到 Wi-Fi 訊號強度（RSSI），改用最近 5 次實測：延遲中位數與失敗次數
+function netGrade() {
+  const last = net.log.slice(-5);
+  if (last[last.length - 1][1] === null) return 0;
+  const good = last.map(x => x[1]).filter(x => x !== null).sort((a, b) => a - b), mid = good[Math.floor(good.length / 2)], fails = last.length - good.length;
+  return fails === 0 && mid < 150 ? 3 : fails <= 1 && mid < 400 ? 2 : 1;
+}
 function drawNet() {
   const last = net.log[net.log.length - 1], s = $('netState');
   if (!last) return;
   const ok = last[1] !== null;
-  s.className = 'net-state ' + (ok ? 'ok' : 'bad');
-  s.textContent = ok ? '網路正常' : '網路斷線';
-  $('netDetail').textContent = net.down ? `從${stamp(net.down)} 開始` : net.lastDown ? `上次斷線：${stamp(net.lastDown[0])}` : '';
+  const g = netGrade();
+  const bars = sv('svg', { viewBox: '0 0 30 24', class: 'bars', 'aria-hidden': 'true' });
+  [8, 15, 22].forEach((h, i) => sv('rect', { x: 1 + i * 10, y: 23 - h, width: 7, height: h, rx: 1, class: i < g ? 'on' : '' }, bars));
+  s.className = 'net-state g' + g;
+  s.setAttribute('role', 'img');
+  s.setAttribute('aria-label', '網路' + ['斷線', '弱', '尚可', '強'][g]);   // 畫面只留圖示，朗讀功能仍讀得到
+  s.replaceChildren(bars, ...(g ? [] : [el('span', '', '網路斷線')]));
+  $('netDetail').textContent = net.down ? `從${stamp(net.down)} 開始` : '';
   const bad = net.log.filter(x => x[1] === null).length;
-  $('netMore').textContent = `網路：${stamp(last[0])} 檢查，${ok ? `延遲 ${last[1]} 毫秒` : '沒有回應'}。最近 ${net.log.length} 次檢查，失敗 ${bad} 次。`;
+  $('netMore').textContent = `網路：${stamp(last[0])} 檢查，${ok ? `延遲 ${last[1]} 毫秒` : '沒有回應'}。最近 ${net.log.length} 次檢查，失敗 ${bad} 次。` + (net.lastDown ? `上次斷線：${stamp(net.lastDown[0])}。` : '');
 }
 
 /* ---------- 設定 ---------- */
@@ -302,6 +331,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- 啟動 ---------- */
 (async () => {
   tick(); setInterval(tick, 1000); keepAwake();
+  new ResizeObserver(fit).observe(document.querySelector('main'));
   Object.assign(wx, store.get('wx', {}));
   try { config = await getJSON('config.json'); store.set('config', config); } catch { config = store.get('config', config); }
   cities = store.get('cities', null) || config.cities.slice();

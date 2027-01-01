@@ -9,7 +9,7 @@
 <title>家用資訊面板</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <main>
@@ -45,9 +45,10 @@
     <button type="button" data-theme-pick="night">黑底</button>
   </div>
   <p id="netMore" class="note"></p>
+  <p class="note">網路強弱是實測連線速度：強是 150 毫秒內，尚可是 400 毫秒內，更慢或常失敗是弱。瀏覽器讀不到 Wi-Fi 訊號強度。</p>
   <p class="note">設定只存在這台裝置。天氣資料：Open-Meteo.com（CC BY 4.0）。財經資料：Yahoo Finance，可能延遲。黃金是國際金價換算成台幣，不是銀樓牌價；匯率是市場價，和銀行牌告會有差。</p>
   <div class="row"><button id="full" type="button">全螢幕</button><button id="reset" type="button">還原預設地區</button></div>
 </dialog>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

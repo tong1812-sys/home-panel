@@ -39,7 +39,6 @@ def quote(item):
         price, prev = g * fx * k, g0 * fx0 * k
     else:
         price, prev, t = yahoo(item["symbol"])
-        price, prev = price * item.get("times", 1), prev * item.get("times", 1)
     return {"id": item["id"], "price": round(price, 6), "prev": round(prev, 6), "time": t * 1000}
 
 

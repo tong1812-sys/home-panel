@@ -6,7 +6,7 @@
   "finance": [
     { "id": "twii", "type": "yahoo", "symbol": "^TWII", "name": "台股加權", "unit": "點", "digits": 0 },
     { "id": "gold", "type": "gold_qian", "name": "黃金 1 錢", "unit": "元", "digits": 0 },
-    { "id": "usd", "type": "yahoo", "symbol": "TWD=X", "name": "1 美元", "unit": "元", "digits": 2 },
-    { "id": "jpy", "type": "yahoo", "symbol": "JPYTWD=X", "times": 100, "name": "100 日圓", "unit": "元", "digits": 2 }
+    { "id": "usd", "type": "yahoo", "symbol": "TWD=X", "name": "1 美元換台幣", "unit": "元", "digits": 2 },
+    { "id": "jpy", "type": "yahoo", "symbol": "JPYTWD=X", "name": "1 日圓換台幣", "unit": "元", "digits": 4 }
   ]
 }

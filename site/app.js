@@ -326,7 +326,25 @@ async function keepAwake() {
 }
 $('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { /* 不支援就維持原狀 */ } keepAwake(); };
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? '離開全螢幕' : '全螢幕'; });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); tick(); checkNet(); loadWeather(); loadFinance(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); tick(); checkNet(); loadWeather(); loadFinance(); nightly(true); } });
+
+/* ---------- 半夜換新版 ----------
+   重新載入會退出「設定」裡開的全螢幕，所以只在真的有新版時才做。
+   螢幕半夜是關的就改在下次亮起時檢查。先確定抓得到新網頁才重新載入，斷線時維持原畫面，10 分鐘後再試。 */
+const versionOf = html => (html.match(/app\.js\?v=([\w.-]+)/) || [])[1];
+const myVersion = versionOf(document.currentScript.src);
+async function nightly(wake) {
+  const d = new Date(), h = d.getHours();
+  if ((wake !== true && (h < 3 || h > 4)) || $('settings').open) return;
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try {
+    const r = await fetch('./', { cache: 'reload', credentials: 'omit', signal: c.signal });
+    const v = r.ok ? versionOf(await r.text()) : null, mark = v + ' ' + d.toDateString();
+    if (!v || v === myVersion || store.get('reloaded', '') === mark) return;   // 同一版一天最多試一次，避免反覆載入
+    store.set('reloaded', mark);
+    location.reload();
+  } catch { /* 斷線，下次再試 */ } finally { clearTimeout(t); }
+}
 
 /* ---------- 啟動 ---------- */
 (async () => {
@@ -337,5 +355,5 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   cities = store.get('cities', null) || config.cities.slice();
   drawWeather(); drawFinance(); drawNet();
   checkNet(); loadWeather(); loadFinance();
-  setInterval(checkNet, NET_EVERY); setInterval(loadWeather, WEATHER_EVERY); setInterval(loadFinance, FINANCE_EVERY);
+  setInterval(checkNet, NET_EVERY); setInterval(loadWeather, WEATHER_EVERY); setInterval(loadFinance, FINANCE_EVERY); setInterval(nightly, 10 * MIN);
 })();
